@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premium Property Listings</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom font for a modern look */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0d1117; /* Dark background for contrast */
+            color: #e0e0e0; /* Light text color */
+        }
+        .property-card {
+            background-color: #1a202c; /* Slightly darker card background */
+            border: 1px solid #2d3748;
+            border-radius: 0.5rem;
+            padding: 1.25rem;
+            margin-bottom: 1rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            cursor: pointer; /* Indicate clickable */
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .property-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+        .modal-content {
+            background-color: #1a202c;
+            padding: 2rem;
+            border-radius: 0.75rem;
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3);
+            max-width: 90%;
+            max-height: 90%;
+            overflow-y: auto;
+            position: relative;
+            transform: scale(0.95);
+            transition: transform 0.3s ease;
+        }
+        .modal-overlay.active .modal-content {
+            transform: scale(1);
+        }
+        .modal-close-btn {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            color: #e0e0e0;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .modal-close-btn:hover {
+            color: #ff0000;
+        }
+
+        /* Carousel navigation buttons */
+        .carousel-button {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background-color: rgba(0, 0, 0, 0.5);
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            cursor: pointer;
+            font-size: 1.5rem;
+            z-index: 10;
+            border-radius: 0.25rem;
+            transition: background-color 0.2s;
+        }
+        .carousel-button:hover {
+            background-color: rgba(0, 0, 0, 0.8);
+        }
+        .carousel-button.left {
+            left: 1rem;
+        }
+        .carousel-button.right {
+            right: 1rem;
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-6 md:p-8">
+    <div class="max-w-4xl mx-auto bg-gray-800 p-6 rounded-xl shadow-lg border border-gray-700">
+        <h1 class="text-xl sm:text-2xl font-extrabold text-center mb-6 text-yellow-400">
+            🌟🏡 PREMIUM PROPERTIES: DIRECT FROM OWNER! 🏡🌟
+        </h1>
+        <p class="text-center text-base mb-8 text-gray-300">
+            (Brokers: We Welcome You!)
+        </p>
+
+        <!-- Location Filter Dropdown -->
+        <div class="mb-8 p-5 bg-gray-700 rounded-lg shadow-md border border-gray-600 flex flex-col sm:flex-row items-center justify-center">
+            <label for="locationFilter" class="text-lg font-semibold text-white mr-4 mb-2 sm:mb-0">Select Location:</label>
+            <select id="locationFilter" class="p-2 rounded-md bg-gray-900 text-white border border-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 w-full sm:w-1/2 md:w-1/3">
+                <option value="all">All Locations</option>
+                <!-- Options will be populated by JavaScript -->
+            </select>
+        </div>
+
+        <!-- Property Listings Container -->
+        <div id="propertyListings" class="space-y-6">
+            <!-- Properties will be dynamically inserted here -->
+        </div>
+
+        <div class="text-center p-5 bg-gray-900 rounded-lg shadow-inner border border-gray-700 mt-8">
+            <p class="text-lg font-bold text-yellow-300 mb-2">
+                📞 CALL/WHATSAPP FOR DETAILS!
+            </p>
+            <p class="text-base font-semibold text-gray-200">
+                🤝 BROKERS WELCOME!
+            </p>
+        </div>
+    </div>
+
+    <!-- Property Details Modal -->
+    <div id="propertyDetailsModal" class="modal-overlay">
+        <div class="modal-content w-full md:w-3/4 lg:w-1/2">
+            <button class="modal-close-btn" onclick="closePropertyDetailsModal()">✖</button>
+            
+            <h2 id="modalTitle" class="text-2xl font-bold text-yellow-400 mb-4"></h2>
+            
+            <div class="relative mb-4">
+                <img id="modalImage" src="" alt="Property Image" class="w-full h-auto rounded-lg object-contain max-h-96" data-current-image-index="0">
+                <button id="prevImageBtn" class="carousel-button left hidden" onclick="navigateImage(-1)">◀</button>
+                <button id="nextImageBtn" class="carousel-button right hidden" onclick="navigateImage(1)">▶</button>
+            </div>
+
+            <div id="modalDetails" class="space-y-3 text-gray-200">
+                <!-- Details will be loaded here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Store all property data in a JavaScript array with enhanced details
+        const properties = [
+            {
+                type: 'plot',
+                location: 'Manish Nagar T Point',
+                details: '7000 sq.ft. | Commercial Use',
+                price: '₹9.8 Cr',
+                images: [
+                    'https://live.staticflickr.com/65535/54731557468_73df19bddf_b.jpg', // Manish Nagar 1st photo
+                    'https://live.staticflickr.com/65535/54731571849_fa140e9c77_b.jpg'  // Manish Nagar 2nd photo
+                ],
+                fullDetails: {
+                    type: 'Commercial Plot',
+                    area: '7000 sq.ft.',
+                    zoning: 'Commercial',
+                    connectivity: 'Main Road facing, excellent visibility',
+                    potential: 'Ideal for showrooms, offices, or mixed-use development.'
+                }
+            },
+            {
+                type: 'flat',
+                bhk: '3 BHK',
+                status: 'Ready',
+                area: '1700-1900 sq.ft.',
+                location: 'Laxmi Nagar',
+                price: '₹1.50 Cr',
+                images: [
+                    'https://live.staticflickr.com/65535/54731431163_ccd75a0bfd_c.jpg', // New first Flickr image
+                    'https://live.staticflickr.com/65535/54731229200_0cc6600331_b.jpg', // Your second Flickr image
+                    'https://live.staticflickr.com/65535/54730043347_4073ed93f1_b.jpg', // Third photo
+                    'https://live.staticflickr.com/65535/54730876446_c87db36e2a_b.jpg', // Fourth photo
+                    'https://live.staticflickr.com/65535/54731229195_87049dc0f6_b.jpg', // Fifth photo
+                    'https://live.staticflickr.com/65535/54730043367_f15b1112c3_b.jpg', // Next photo
+                    'https://live.staticflickr.com/65535/54730876511_62da016f23_b.jpg', // Next photo
+                    'https://placehold.co/600x400/40E0D0/000000?text=Laxmi+Nagar+Flat+8', // Placeholder for image 8
+                    'https://placehold.co/600x400/B2BABB/000000?text=Laxmi+Nagar+Flat+9'  // Placeholder for image 9
+                ],
+                fullDetails: {
+                    configuration: '3 Bedrooms, Hall, Kitchen',
+                    amenities: ['Spacious Living Area', 'Modern Kitchen', 'Reserved Parking', '24/7 Security'],
+                    description: 'Brand new, elegantly designed flats in a prime residential area, ready for immediate possession. Enjoy ample natural light and cross-ventilation. Lavish apartment at best price.',
+                    features: ['Gym', 'Kids Play Area', 'Power Backup']
+                }
+            },
+            {
+                type: 'flat',
+                bhk: '3 BHK',
+                status: 'Ready',
+                area: '1700-1900 sq.ft.',
+                location: 'Pratap Nagar',
+                price: '₹1.18 Cr',
+                images: [
+                    'https://live.staticflickr.com/65535/54731674015_ce0382b73d_b.jpg',
+                    'https://live.staticflickr.com/65535/54730486677_fd3d8a5b68_b.jpg',
+                    'https://live.staticflickr.com/65535/54731529173_1aae1dfd46_b.jpg'
+                ],
+                fullDetails: {
+                    configuration: '3 Bedrooms, 3 Bathrooms',
+                    amenities: ['Semi-furnished', 'Modular Kitchen', 'Close to Market', 'Good Connectivity'],
+                    description: 'Well-ventilated and spacious 3 BHK flats located in the heart of Pratap Nagar. Perfect for families looking for convenience and comfort.',
+                    features: ['Lift', 'Community Hall']
+                }
+            },
+            {
+                type: 'flat',
+                bhk: '3 BHK',
+                status: 'Ready',
+                area: '1700-1900 sq.ft.',
+                location: 'Telecom Nagar',
+                price: '₹1.30 Cr',
+                images: [
+                    'https://live.staticflickr.com/65535/54730406812_eea7dd97e9_b.jpg', // Telecom Nagar 1st photo
+                    'https://live.staticflickr.com/65535/54731593655_26a674ec09_b.jpg'  // Telecom Nagar 2nd photo
+                ],
+                fullDetails: {
+                    configuration: '3 Bedrooms, attached balconies',
+                    amenities: ['Green surroundings', 'Quiet neighborhood', 'Access to public transport'],
+                    description: 'New 3 BHK flats offering a peaceful living experience with excellent connectivity to major city points. Ideal for those seeking tranquility within the city.',
+                    features: ['24-hour water supply', 'Visitor Parking']
+                }
+            },
+            {
+                type: 'flat',
+                bhk: '3 BHK',
+                status: 'Ready',
+                area: '1700-1900 sq.ft.',
+                location: 'Ramdaspeth',
+                price: '₹1.90 Cr',
+                images: ['https://placehold.co/600x400/e67e22/ffffff?text=Ramdaspeth+3BHK'],
+                fullDetails: {
+                    configuration: '3 spacious bedrooms',
+                    amenities: ['High-end fittings', 'Central AC provision', 'Concierge Service'],
+                    description: 'Premium 3 BHK residences in the upscale Ramdaspeth area, designed for modern luxury living. Close to commercial hubs and leisure facilities.',
+                    features: ['Clubhouse', 'Swimming Pool', 'Security']
+                }
+            },
+            {
+                type: 'flat',
+                bhk: '3 BHK',
+                status: 'Ready',
+                area: '1900 sq.ft.',
+                location: 'Deo Nagar',
+                price: '₹1.60 Cr',
+                images: [
+                    'https://live.staticflickr.com/65535/54756209600_91c2b06b15_b.jpg', // photo 1
+                    'https://live.staticflickr.com/65535/54756095463_9c77f22c2d_b.jpg', // photo 2
+                    'https://live.staticflickr.com/65535/54756097404_cf3c6226fe_b.jpg', // photo 3
+                    'https://live.staticflickr.com/65535/54756209545_8f7866d6c8_b.jpg', // photo 4
+                    'https://live.staticflickr.com/65535/54755874461_cb04b75a61_b.jpg', // photo 5
+                    'https://live.staticflickr.com/65535/54756209590_27229e1e33_b.jpg', // photo 6
+                    'https://live.staticflickr.com/65535/54755874506_6fa5633e57_b.jpg' // photo 7
+                ],
+                fullDetails: {
+                    configuration: '3 BHK',
+                    amenities: ['Large living spaces', 'Community garden', 'Covered parking'],
+                    description: 'Luxurious 3 BHK flat in Deo Nagar, offering expansive living areas and a serene environment. Perfect for large families.',
+                    features: ['Gated Community', 'Intercom Facility']
+                }
+            },
+            {
+                type: 'flat',
+                bhk: 'Luxury',
+                status: 'Under Construction',
+                location: 'Shivaji Nagar',
+                price: '₹5 Cr',
+                images: [
+                    'https://live.staticflickr.com/65535/54730454087_7186bc859c_b.jpg', // Shivaji Nagar 1st photo
+                    'https://live.staticflickr.com/65535/54731285581_cc71cae84b_b.jpg'  // Shivaji Nagar 2nd photo
+                ],
+                fullDetails: {
+                    configuration: 'Customizable luxury layouts',
+                    amenities: ['Exclusive rooftop access', 'Private elevators', 'Smart Home technology'],
+                    description: 'Bespoke luxury flats currently under construction, offering unparalleled customization and high-end finishes. Prime location in Shivaji Nagar.',
+                    features: ['Sky Lounge', 'Gymnasium', 'Spa']
+                }
+            },
+            {
+                type: 'flat',
+                bhk: 'Luxury',
+                status: 'Ready to Move',
+                location: 'Ramdaspeth',
+                price: '₹9.8 Cr',
+                images: ['https://placehold.co/600x400/9b59b6/ffffff?text=Ramdaspeth+Luxury'],
+                fullDetails: {
+                    configuration: 'Sprawling Penthouses',
+                    amenities: ['Panoramic City Views', 'Private Pool (select units)', 'Personalized Concierge'],
+                    description: 'Ready-to-move ultra-luxury flats in the most coveted area of Ramdaspeth. Experience a lifestyle of grandeur and sophistication.',
+                    features: ['Private Terrace', 'Home Theatre Room']
+                }
+            },
+            {
+                type: 'flat',
+                bhk: '4 BHK',
+                status: 'Under Construction',
+                area: '2800-3000 sq.ft.',
+                location: 'Surendra Nagar',
+                price: '₹2 Cr',
+                images: [
+                    'https://live.staticflickr.com/65535/54755935716_4377e28ab2_b.jpg',
+                    'https://live.staticflickr.com/65535/54756155893_50b887a228_b.jpg',
+                    'https://live.staticflickr.com/65535/54756155898_e65aba15ab_b.jpg'
+                ],
+                fullDetails: {
+                    configuration: '4 BHK with ample natural light',
+                    amenities: ['Near public parks', 'Well-connected to city center', 'Quiet residential zone'],
+                    description: 'Upcoming 4 BHK flats in the serene Surendra Nagar. Enjoy modern living with a touch of peace and quiet. Ideal for larger families.',
+                    features: ['Children\'s play area', 'Jogging Track']
+                }
+            },
+            {
+                type: 'flat',
+                bhk: '4 BHK',
+                status: 'Under Construction',
+                area: '2800-3000 sq.ft.',
+                location: 'Laxmi Nagar',
+                price: '₹2.90 Cr',
+                images: [
+                    'https://live.staticflickr.com/65535/54731229641_1c6aa5211f_c.jpg', // New 4BHK Laxmi Nagar image 1
+                    'https://live.staticflickr.com/65535/54730397132_38a597c74e_c.jpg'  // New 4BHK Laxmi Nagar image 2
+                ],
+                fullDetails: {
+                    configuration: 'Luxurious 4 BHK layouts',
+                    amenities: ['Premium finishings', 'Servant room included', 'Gym & Community Hall access'],
+                    description: 'High-end 4 BHK flats under construction in the prestigious Laxmi Nagar. Designed for sophisticated living with all modern comforts.',
+                    features: ['24/7 Security', 'CCTV Surveillance']
+                }
+            },
+            {
+                type: 'flat',
+                bhk: '2 BHK',
+                location: 'Atrey Layout',
+                area: '1000 sq.ft.',
+                price: '₹85 L',
+                images: ['https://placehold.co/600x400/2ecc71/ffffff?text=Atrey+Layout+2BHK'],
+                fullDetails: {
+                    configuration: '2 Bedrooms, compact living',
+                    amenities: ['Efficient layout', 'Good natural light', 'Well-maintained building'],
+                    description: 'Cozy and efficient 2 BHK flat in a well-established area. Perfect for small families or young professionals. Ready to move.',
+                    features: ['Lift', 'Power Backup']
+                }
+            },
+            {
+                type: 'flat',
+                bhk: '2 BHK',
+                location: 'Sneh Nagar',
+                area: '1200 sq.ft.',
+                price: '₹90 L',
+                images: ['https://placehold.co/600x400/27ae60/ffffff?text=Sneh+Nagar+2BHK'],
+                fullDetails: {
+                    configuration: 'Spacious 2 BHK',
+                    amenities: ['Open plan living', 'Near amenities', 'Quiet street'],
+                    description: 'A comfortable 2 BHK flat offering more space, ideal for a growing family. Located in a peaceful and friendly neighborhood.',
+                    features: ['Water Storage', 'Security']
+                }
+            },
+            {
+                type: 'flat',
+                bhk: '1 BHK',
+                location: 'Atrey Layout',
+                details: 'New Building',
+                price: '₹52 L',
+                images: ['https://placehold.co/600x400/2980b9/ffffff?text=Atrey+Layout+1BHK'],
+                fullDetails: {
+                    configuration: '1 Bedroom, compact and modern',
+                    amenities: ['Efficient design', 'New construction', 'Great for singles/couples'],
+                    description: 'Brand new 1 BHK flat in Atrey Layout. Ideal for bachelors, young couples, or a small office. Excellent value for money.',
+                    features: ['Lift available', 'Close to public transport']
+                }
+            },
+            {
+                type: 'flat',
+                bhk: '3 BHK',
+                location: 'Near Viveka Hospital',
+                details: 'Main Road Touch, 900 carpet sq.ft., 2nd Floor with Lift',
+                price: 'Price on Request', // Assuming price not provided, or can be added if known
+                images: ['https://placehold.co/600x400/6A5ACD/FFFFFF?text=Office+Flat'],
+                fullDetails: {
+                    configuration: '3 BHK with office space potential',
+                    amenities: ['Main road access', 'Lift', 'Good visibility'],
+                    description: 'Versatile property suitable for both residential and commercial (office) use. Prime location near Viveka Hospital with excellent connectivity.',
+                    features: ['Commercial potential', 'Residential comfort']
+                }
+            },
+            {
+                type: 'house',
+                location: 'Omkar Nagar',
+                details: 'G+2, 2150 sq.ft. | 6 Bedrooms',
+                price: '₹2.15 Cr',
+                images: ['https://placehold.co/600x400/8e44ad/ffffff?text=Omkar+Nagar+House'],
+                fullDetails: {
+                    configuration: 'Ground + 2 Floors, 6 spacious bedrooms',
+                    amenities: ['Independent House', 'Private Garden Space', 'Multiple Parking Slots'],
+                    description: 'Magnificent G+2 independent house in Omkar Nagar. Boasting 6 bedrooms, it offers ample space and privacy for a large family. Well-maintained and ready to move.',
+                    features: ['Balconies on each floor', 'Terrace access', 'Quiet residential area']
+                }
+            },
+            {
+                type: 'house',
+                location: 'Pratap Nagar',
+                details: 'Independent House',
+                price: '₹1.50 Cr',
+                images: ['https://placehold.co/600x400/FF5733/FFFFFF?text=Pratap+Nagar+House'],
+                fullDetails: {
+                    configuration: 'Independent House',
+                    amenities: ['Spacious plot', 'Private entrance', 'Quiet residential area'],
+                    description: 'A charming independent house in Pratap Nagar, offering privacy and ample space for a family. Well-connected to local amenities.',
+                    features: ['Garden space', 'Parking available']
+                }
+            },
+            {
+                type: 'house',
+                location: 'Nelco Society',
+                details: 'Near Viveka Hospital, 3 BHK Duplex House',
+                price: '₹1.30 Cr',
+                images: ['https://placehold.co/600x400/33FF57/000000?text=Nelco+Duplex'],
+                fullDetails: {
+                    configuration: '3 BHK Duplex House',
+                    amenities: ['Near Viveka Hospital', 'Gated society', 'Modern design'],
+                    description: 'Beautiful 3 BHK duplex house in Nelco Society, a peaceful and well-maintained area. Conveniently located near Viveka Hospital.',
+                    features: ['Duplex layout', 'Community facilities']
+                }
+            },
+            {
+                type: 'commercial',
+                category: 'Shop',
+                location: 'Main Road', // Assuming main road for shop
+                details: '400 sq.ft. Ground Floor, 400 sq.ft. Upper Floor',
+                price: '₹1.25 Cr',
+                images: ['https://placehold.co/600x400/FFC300/000000?text=Shop+for+Sale'],
+                fullDetails: {
+                    type: 'Commercial Shop',
+                    area: '800 sq.ft. (total)',
+                    floors: 'Ground + Upper Floor',
+                    location_details: 'High footfall area, excellent visibility',
+                    potential: 'Ideal for retail, salon, or small office.'
+                }
+            },
+            {
+                type: 'commercial',
+                category: 'Office Space',
+                location: 'Wardha Road',
+                details: '4000 sq.ft. on 1st floor, Main Road Touch',
+                price: '₹110/sq.ft. (Rent)', // Assuming this is rent based on "rs per sqft"
+                images: ['https://placehold.co/600x400/DAF7A6/000000?text=Office+Space'],
+                fullDetails: {
+                    type: 'Commercial Office Space',
+                    area: '4000 sq.ft.',
+                    floor: '1st Floor',
+                    location_details: 'Prime location on Wardha Road, high visibility and accessibility.',
+                    usage: 'Suitable for corporate offices, clinics, or educational institutions.'
+                }
+            },
+            {
+                type: 'flat',
+                bhk: '4.5 BHK',
+                status: 'Resale',
+                location: 'Shankar Nagar',
+                price: '₹3.50 Cr',
+                images: [
+                    'https://placehold.co/600x400/7B241C/FFFFFF?text=Shankar+Nagar+1',
+                    'https://placehold.co/600x400/A93226/FFFFFF?text=Shankar+Nagar+2',
+                    'https://placehold.co/600x400/E74C3C/FFFFFF?text=Shankar+Nagar+3',
+                    'https://placehold.co/600x400/9B59B6/FFFFFF?text=Shankar+Nagar+4',
+                    'https://placehold.co/600x400/8E44AD/FFFFFF?text=Shankar+Nagar+5',
+                    'https://placehold.co/600x400/3498DB/FFFFFF?text=Shankar+Nagar+6',
+                    'https://placehold.co/600x400/5DADE2/FFFFFF?text=Shankar+Nagar+7',
+                    'https://placehold.co/600x400/40E0D0/FFFFFF?text=Shankar+Nagar+8',
+                    'https://placehold.co/600x400/16A085/FFFFFF?text=Shankar+Nagar+9',
+                    'https://placehold.co/600x400/117A65/FFFFFF?text=Shankar+Nagar+10',
+                ],
+                fullDetails: {
+                    configuration: '4.5 BHK Lavish Flat',
+                    amenities: ['Premium fittings', 'Spacious rooms', 'Well-maintained building'],
+                    description: 'A luxurious resale flat in the prestigious Shankar Nagar area, offering expansive living spaces and a prime address.',
+                    features: ['Lavish interiors', 'Excellent neighborhood']
+                }
+            },
+            {
+                type: 'flat',
+                bhk: '5 BHK',
+                status: 'Ready to Move',
+                location: 'Near Airport Centre Point Hotel',
+                details: 'With Servant Room and Attached Toilet',
+                price: '₹2.50 Cr',
+                images: [
+                    'https://live.staticflickr.com/65535/54756183293_85f65c5b63_b.jpg',
+                    'https://live.staticflickr.com/65535/54756183288_6e2b93254a_b.jpg',
+                    'https://live.staticflickr.com/65535/54756297375_49d58faec5_b.jpg',
+                    'https://live.staticflickr.com/65535/54756297370_234077189e_b.jpg',
+                    'https://live.staticflickr.com/65535/54755112672_81c0fe18c6_b.jpg',
+                    'https://live.staticflickr.com/65535/54756183213_bbc8e6426a_b.jpg',
+                    'https://live.staticflickr.com/65535/54756186239_52d7a70eca_b.jpg',
+                    'https://live.staticflickr.com/65535/54755963731_f2b9a267ef_b.jpg',
+                    'https://live.staticflickr.com/65535/54755112627_6a490e173a_b.jpg',
+                    'https://live.staticflickr.com/65535/54755112622_1903cdf0ac_b.jpg',
+                    'https://live.staticflickr.com/65535/54755963716_db23346336_b.jpg',
+                    'https://live.staticflickr.com/65535/54756297325_9d5e1b2647_b.jpg'
+                ],
+                fullDetails: {
+                    configuration: '5 BHK Lavish Flat with Servant Quarter',
+                    amenities: ['Servant room with attached toilet', 'High-end finishes', 'Prime location'],
+                    description: 'An exceptionally lavish 5 BHK flat, perfect for large families, located near the Airport Centre Point Hotel with all modern conveniences.',
+                    features: ['Luxury living', 'Strategic location']
+                }
+            },
+            {
+                type: 'flat',
+                bhk: '3 BHK',
+                status: 'Ready',
+                area: '2050 sq.ft.',
+                location: 'Dharampeth',
+                price: '₹1.95 Cr',
+                images: [
+                    'https://live.staticflickr.com/65535/54756211774_d2b9bbb6b6_b.jpg',
+                    'https://live.staticflickr.com/65535/54756323340_1e982ff915_b.jpg',
+                    'https://live.staticflickr.com/65535/54755989456_8ae1495c23_b.jpg'
+                ],
+                fullDetails: {
+                    configuration: '3 BHK, 2050 sq.ft. (Super Built-up), 1300-1400 sq.ft. (Carpet)',
+                    amenities: ['Spacious Layout', 'Premium Fittings', 'Located in Dharampeth'],
+                    description: 'Ready-to-move 3 BHK flat in the premium location of Dharampeth. Offers a spacious super built-up area and excellent amenities.',
+                    features: ['Well-maintained building', 'Close to markets and schools']
+                }
+            }
+        ];
+
+        const locationFilter = document.getElementById('locationFilter');
+        const propertyListings = document.getElementById('propertyListings');
+        const propertyDetailsModal = document.getElementById('propertyDetailsModal');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalImage = document.getElementById('modalImage');
+        const modalDetails = document.getElementById('modalDetails');
+        const prevImageBtn = document.getElementById('prevImageBtn');
+        const nextImageBtn = document.getElementById('nextImageBtn');
+
+        let currentPropertyImages = [];
+        let currentImageIndex = 0;
+
+        // Function to populate the dropdown with unique locations
+        function populateLocations() {
+            const uniqueLocations = [...new Set(properties.map(p => p.location))].sort();
+            uniqueLocations.forEach(location => {
+                const option = document.createElement('option');
+                option.value = location;
+                option.textContent = location;
+                locationFilter.appendChild(option);
+            });
+        }
+
+        // Function to render properties based on filter
+        function renderProperties(filteredProperties) {
+            propertyListings.innerHTML = ''; // Clear current listings
+
+            if (filteredProperties.length === 0) {
+                propertyListings.innerHTML = '<p class="text-center text-gray-400 text-lg mt-8">No properties found for this location.</p>';
+                return;
+            }
+
+            // Group properties by type for better organization
+            const groupedProperties = filteredProperties.reduce((acc, prop) => {
+                let typeGroupKey = '';
+                if (prop.type === 'flat') {
+                    if (prop.bhk === 'Luxury') {
+                        typeGroupKey = 'Luxury Flats';
+                    } else if (prop.status === 'Ready' || prop.status === 'Ready to Move') {
+                        typeGroupKey = 'Ready Flats';
+                    } else if (prop.status === 'Under Construction') {
+                        typeGroupKey = 'Under Construction Flats';
+                    } else {
+                        typeGroupKey = `${prop.bhk} Flats`;
+                    }
+                } else if (prop.type === 'plot') {
+                    typeGroupKey = 'Plots';
+                } else if (prop.type === 'house') {
+                    typeGroupKey = 'Independent Houses';
+                } else if (prop.type === 'commercial') {
+                    typeGroupKey = 'Commercial Properties';
+                }
+
+                if (!acc[typeGroupKey]) {
+                    acc[typeGroupKey] = [];
+                }
+                acc[typeGroupKey].push(prop);
+                return acc;
+            }, {});
+
+            // Define order of sections
+            const sectionOrder = [
+                'Plots',
+                'Ready Flats',
+                'Luxury Flats',
+                'Under Construction Flats',
+                '2 BHK Flats',
+                '1 BHK Flats',
+                'Independent Houses',
+                'Commercial Properties'
+            ];
+
+            sectionOrder.forEach(typeGroup => {
+                if (groupedProperties[typeGroup] && groupedProperties[typeGroup].length > 0) {
+                    const sectionDiv = document.createElement('div');
+                    sectionDiv.className = 'mb-8 p-5 bg-gray-700 rounded-lg shadow-md border border-gray-600';
+
+                    let icon = '';
+                    let titleColor = '';
+                    if (typeGroup.includes('Flats')) {
+                        icon = '✨';
+                        titleColor = 'text-blue-400';
+                    } else if (typeGroup === 'Plots') {
+                        icon = '🔥';
+                        titleColor = 'text-red-400';
+                    } else if (typeGroup === 'Independent Houses') {
+                        icon = '🏠';
+                        titleColor = 'text-purple-400';
+                    } else if (typeGroup === 'Commercial Properties') {
+                        icon = '🏢';
+                        titleColor = 'text-orange-400';
+                    }
+
+                    sectionDiv.innerHTML = `
+                        <h2 class="text-2xl font-bold ${titleColor} mb-3 flex items-center">
+                            <span class="mr-2 text-3xl">${icon}</span> ${typeGroup}
+                        </h2>
+                        <ul class="list-none space-y-2"></ul>
+                    `;
+                    const ul = sectionDiv.querySelector('ul');
+
+                    groupedProperties[typeGroup].forEach(prop => {
+                        const li = document.createElement('li');
+                        li.className = 'property-card flex flex-col md:flex-row items-center cursor-pointer p-4 bg-gray-800 rounded-md hover:bg-gray-700 transition-all duration-200';
+                        li.onclick = () => showPropertyDetails(prop); // Add click handler
+
+                        // Use the first image from the 'images' array for the thumbnail
+                        const thumbnailSrc = prop.images && prop.images.length > 0 ? prop.images[0] : 'https://placehold.co/100x75/cccccc/000000?text=No+Image';
+
+                        let detailsHtml = '';
+                        if (prop.type === 'flat') {
+                            detailsHtml += `<span class="font-semibold text-white">${prop.bhk}</span>`;
+                            if (prop.area) detailsHtml += `, ${prop.area}`;
+                            if (prop.status) detailsHtml += ` (${prop.status})`;
+                            if (prop.details && prop.bhk === '3 BHK' && prop.location === 'Near Viveka Hospital') { // Specific detail for the office/flat
+                                detailsHtml += `<span class="block text-sm text-gray-400 mt-1 pl-4">${prop.details}</span>`;
+                            }
+                        } else if (prop.type === 'plot' || prop.type === 'house' || prop.type === 'commercial') {
+                            detailsHtml += `<span class="font-semibold text-white">${prop.details}</span>`;
+                            if (prop.category) detailsHtml += ` (${prop.category})`;
+                        }
+
+                        li.innerHTML = `
+                            <div class="flex-shrink-0 mr-4 mb-3 md:mb-0">
+                                <img src="${thumbnailSrc}" alt="${prop.location} ${prop.bhk || prop.type}" class="w-24 h-24 object-cover rounded-md" onerror="this.onerror=null;this.src='https://placehold.co/100x75/cccccc/000000?text=Error';">
+                            </div>
+                            <div class="flex-grow">
+                                <p class="text-lg font-semibold text-white">${prop.location}:</p>
+                                <p class="text-base text-gray-300">${detailsHtml}</p>
+                                <p class="text-xl font-bold text-green-400">${prop.price}</p>
+                            </div>
+                        `;
+                        ul.appendChild(li);
+                    });
+                    propertyListings.appendChild(sectionDiv);
+                }
+            });
+        }
+
+        // Function to update the modal image based on currentImageIndex
+        function updateModalImage() {
+            if (currentPropertyImages.length > 0) {
+                modalImage.src = currentPropertyImages[currentImageIndex];
+                modalImage.alt = `Property Image ${currentImageIndex + 1}`;
+                modalImage.onerror = (e) => { e.target.src = 'https://placehold.co/600x400/cccccc/000000?text=Error+Loading+Image'; };
+            } else {
+                modalImage.src = 'https://placehold.co/600x400?text=No+Image+Available';
+                modalImage.alt = 'No Image Available';
+            }
+
+            // Show/hide navigation buttons
+            if (currentPropertyImages.length > 1) {
+                prevImageBtn.classList.remove('hidden');
+                nextImageBtn.classList.remove('hidden');
+            } else {
+                prevImageBtn.classList.add('hidden');
+                nextImageBtn.classList.add('hidden');
+            }
+        }
+
+        // Function to navigate through images in the modal carousel
+        function navigateImage(direction) {
+            currentImageIndex += direction;
+            if (currentImageIndex < 0) {
+                currentImageIndex = currentPropertyImages.length - 1; // Loop to last image
+            } else if (currentImageIndex >= currentPropertyImages.length) {
+                currentImageIndex = 0; // Loop to first image
+            }
+            updateModalImage();
+        }
+
+        // Function to display full property details in a modal
+        function showPropertyDetails(property) {
+            currentPropertyImages = property.images || []; // Store images for carousel
+            currentImageIndex = 0; // Reset index for new property
+
+            modalTitle.textContent = `${property.bhk ? property.bhk + ' ' : ''}${property.type === 'plot' ? 'Plot' : property.type === 'house' ? 'House' : property.type === 'commercial' ? property.category || 'Commercial Property' : 'Flat'} in ${property.location}`;
+            updateModalImage(); // Set initial image and button visibility
+
+            modalDetails.innerHTML = ''; // Clear previous details
+
+            // Add price
+            const priceP = document.createElement('p');
+            priceP.className = 'text-xl font-bold text-green-400 mb-3';
+            priceP.innerHTML = `Price: <span class="text-white">${property.price}</span>`;
+            modalDetails.appendChild(priceP);
+
+            // Add general details
+            if (property.details && (property.type !== 'flat' || (property.type === 'flat' && property.bhk === '3 BHK' && property.location === 'Near Viveka Hospital'))) {
+                const detailsP = document.createElement('p');
+                detailsP.innerHTML = `<strong>General Details:</strong> ${property.details}`;
+                modalDetails.appendChild(detailsP);
+            }
+            if (property.area && property.type !== 'house') { // Area for flats/plots
+                const areaP = document.createElement('p');
+                areaP.innerHTML = `<strong>Area:</strong> ${property.area}`;
+                modalDetails.appendChild(areaP);
+            }
+            if (property.status) {
+                const statusP = document.createElement('p');
+                statusP.innerHTML = `<strong>Status:</strong> ${property.status}`;
+                modalDetails.appendChild(statusP);
+            }
+
+
+            // Add fullDetails specific content
+            if (property.fullDetails) {
+                for (const key in property.fullDetails) {
+                    if (property.fullDetails.hasOwnProperty(key)) {
+                        const detailKey = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase()); // Format key
+                        const detailValue = property.fullDetails[key];
+                        const p = document.createElement('p');
+                        if (Array.isArray(detailValue)) {
+                            p.innerHTML = `<strong>${detailKey}:</strong> ${detailValue.join(', ')}`;
+                        } else {
+                            p.innerHTML = `<strong>${detailKey}:</strong> ${detailValue}`;
+                        }
+                        modalDetails.appendChild(p);
+                    }
+                }
+            }
+
+            propertyDetailsModal.classList.add('active'); // Show the modal
+        }
+
+        // Function to close the modal
+        function closePropertyDetailsModal() {
+            propertyDetailsModal.classList.remove('active');
+        }
+
+        // Event listener for dropdown change
+        locationFilter.addEventListener('change', (event) => {
+            const selectedLocation = event.target.value;
+            let filteredProperties = [];
+
+            if (selectedLocation === 'all') {
+                filteredProperties = properties;
+            } else {
+                filteredProperties = properties.filter(prop => prop.location === selectedLocation);
+            }
+            renderProperties(filteredProperties);
+        });
+
+        // Initial render when the page loads
+        window.onload = () => {
+            populateLocations();
+            renderProperties(properties); // Show all properties initially
+        };
+    </script>
+</body>
+</html>
